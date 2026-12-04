@@ -1,10 +1,6 @@
-import { lazy, Suspense } from 'react'
 import { exportUrl, type AspectResult, type Results } from '../api'
 import { formatScore } from '../format'
-import { ChartBoundary } from './ChartBoundary'
-import { loadChart } from './lazyChart'
-
-const ScoreChart = lazy(loadChart)
+import { ScoreChart } from './ScoreChart'
 
 const SCORES = ['1', '2', '3', '4', '5']
 
@@ -23,11 +19,10 @@ export function ResultsStep({ sessionId, results, onEdit }: Props) {
         {results.failed_count > 0 &&
           ` ${results.failed_count} could not be scored and are marked as failed in the CSV.`}
       </p>
-      <ChartBoundary>
-        <Suspense fallback={<ChartPlaceholder />}>
-          <ScoreChart aspects={results.aspects} />
-        </Suspense>
-      </ChartBoundary>
+      <ScoreChart
+        aspects={results.aspects}
+        source={`Source: ${results.analyzed_count} of ${results.review_count} uploaded reviews, scored by the model`}
+      />
       <div className="actions">
         <a className="button" href={exportUrl(sessionId)} download>
           Download CSV
@@ -41,14 +36,6 @@ export function ResultsStep({ sessionId, results, onEdit }: Props) {
       <p className="muted small">How many reviews gave each aspect each score, from 1 to 5.</p>
       <ScoreTable aspects={results.aspects} />
     </section>
-  )
-}
-
-function ChartPlaceholder() {
-  return (
-    <div className="chart-placeholder" role="status" aria-label="Loading chart">
-      <div className="spinner" />
-    </div>
   )
 }
 

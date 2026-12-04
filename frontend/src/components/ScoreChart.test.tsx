@@ -1,29 +1,8 @@
-import { render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
 import type { AspectResult } from '../api'
 import { ScoreChart } from './ScoreChart'
-
-const original = globalThis.ResizeObserver
-
-// jsdom does no layout, so tell the chart's container how big it is.
-beforeEach(() => {
-  globalThis.ResizeObserver = class {
-    private readonly callback: ResizeObserverCallback
-    constructor(callback: ResizeObserverCallback) {
-      this.callback = callback
-    }
-    observe(target: Element) {
-      const entry = { target, contentRect: { width: 640, height: 360 } } as ResizeObserverEntry
-      this.callback([entry], this as unknown as ResizeObserver)
-    }
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver
-})
-
-afterEach(() => {
-  globalThis.ResizeObserver = original
-})
 
 const aspect = (name: string, mean: number | null, mentions: number): AspectResult => ({
   aspect: name,
@@ -32,57 +11,65 @@ const aspect = (name: string, mean: number | null, mentions: number): AspectResu
   distribution: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
 })
 
+const ASPECTS = [aspect('screen', 2, 3), aspect('battery life', 4.5, 4), aspect('price', null, 0)]
+const renderChart = (aspects = ASPECTS) =>
+  render(<ScoreChart aspects={aspects} source="Source: 7 of 7 uploaded reviews" />)
+
+const rows = (container: HTMLElement) => [
+  ...container.querySelectorAll<HTMLElement>('.score-row:not(.score-axis)'),
+]
+
 describe('ScoreChart', () => {
-  it('draws a bar for every aspect that was mentioned, and none for the others', () => {
-    const { container } = render(
-      <ScoreChart
-        aspects={[aspect('battery life', 4.5, 4), aspect('screen', 2, 3), aspect('price', null, 0)]}
-      />,
-    )
-    expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(2)
-  })
-
-  it('labels each bar with its average', () => {
-    const { container } = render(
-      <ScoreChart aspects={[aspect('battery life', 4.5, 4), aspect('screen', 2, 3)]} />,
-    )
-    const labels = [...container.querySelectorAll('.recharts-label')].map((el) => el.textContent)
-    expect(labels).toEqual(expect.arrayContaining(['4.5', '2.0']))
-  })
-
-  it('wraps long aspect names onto several lines instead of cutting them off', () => {
-    const { container } = render(
-      <ScoreChart
-        aspects={[
-          aspect('battery life', 4.5, 4),
-          aspect('wireless charging speed and reliability', 2, 3),
-          aspect('screen', 3, 2),
-          aspect('price', 4, 2),
-          aspect('sound', 4, 2),
-          aspect('camera', 4, 2),
-        ]}
-      />,
-    )
-    const ticks = container.querySelectorAll(
-      '.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value',
-    )
-    const long = [...ticks].find((tick) =>
-      tick.querySelector('title')?.textContent?.startsWith('wireless'),
-    )
-    const lines = [...long!.querySelectorAll('tspan')].map((line) => line.textContent)
-    expect(lines.length).toBeGreaterThan(1)
-    expect(lines.join(' ')).toMatch(/^wireless charging/)
-  })
-
-  it('has one tick per aspect on the x axis and 0 to 5 on the y axis', () => {
-    const { container } = render(
-      <ScoreChart aspects={[aspect('battery life', 4.5, 4), aspect('screen', 2, 3)]} />,
-    )
+  it('titles the chart with its finding and names the source', () => {
+    renderChart()
     expect(
-      container.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick'),
-    ).toHaveLength(2)
-    expect(
-      container.querySelectorAll('.recharts-yAxis .recharts-cartesian-axis-tick'),
-    ).toHaveLength(6)
+      screen.getByRole('heading', {
+        name: 'Battery life scores highest (4.5), screen lowest (2.0)',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Source: 7 of 7 uploaded reviews')).toBeInTheDocument()
+  })
+
+  it('sorts aspects by score and draws a bar only for the mentioned ones', () => {
+    const { container } = renderChart()
+    expect(rows(container).map((row) => row.querySelector('.score-label')?.textContent)).toEqual([
+      'battery life',
+      'screen',
+      'price',
+    ])
+    expect(container.querySelectorAll('.score-bar')).toHaveLength(2)
+  })
+
+  it('grows good scores right of neutral and bad scores left of it', () => {
+    const { container } = renderChart()
+    const [good, bad] = rows(container)
+    expect(good).toHaveAttribute('data-tone', 'above')
+    expect(good.querySelector('.score-bar')).toHaveStyle({ left: '50%', width: '37.5%' })
+    expect(bad).toHaveAttribute('data-tone', 'below')
+    expect(bad.querySelector('.score-bar')).toHaveStyle({ left: '25%', width: '25%' })
+  })
+
+  it('labels each bar with its average, and says when an aspect was not mentioned', () => {
+    const { container } = renderChart()
+    expect(rows(container).map((row) => row.querySelector('.score-value')?.textContent)).toEqual([
+      '4.5',
+      '2.0',
+      'not mentioned',
+    ])
+  })
+
+  it('describes every value for screen readers', () => {
+    renderChart()
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      'Average score for each aspect, from 1 to 5: battery life 4.5, screen 2.0, price not mentioned',
+    )
+  })
+
+  it('shows the exact average and the mentions on hover', async () => {
+    const { container } = renderChart()
+    await userEvent.hover(rows(container)[1])
+    expect(container.querySelector('.chart-tooltip')).toHaveTextContent(
+      'screenAverage 2.00 out of 53 mentions',
+    )
   })
 })

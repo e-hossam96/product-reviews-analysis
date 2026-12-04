@@ -9,8 +9,11 @@
      1px line hairline, never a shadow; paper-sunken is recessed (table header, tags).
    - signal (Signal Orange) is the only accent: primary button, links, focus ring,
      selection, progress. Keep it to a small share of any screen.
-   - data (deep teal) is for data only: phrase-frequency bars and the positive end of
-     the score scale. Never decoration.
+   - data (deep teal) is for data only. Never decoration.
+   - charts have their own tokens (chart-*): the series the reader should look at is
+     chart-1 (orange), everything else is quiet. Diverging charts run chart-2 teal (above
+     neutral) and chart-1 orange (below). Text never takes a series color.
+   - danger is for errors only, always with an icon.
    --signal-hover is derived (the brand darkens the primary button on hover). */
 :root {
   color-scheme: light dark;
@@ -27,6 +30,11 @@
   --on-signal: light-dark(#ffffff, #111214);
   --data: light-dark(#0e5e5a, #5cc2b8);
   --data-soft: light-dark(#d8ece9, #13312e);
+  --danger: light-dark(#a3221b, #f07067);
+  --chart-1: light-dark(#b5380a, #f2652f); /* marks only, never text */
+  --chart-2: light-dark(#00806a, #1fa88f);
+  --chart-context: light-dark(#a9a6a0, #4a4c50); /* de-emphasised marks, always labelled */
+  --chart-axis: light-dark(#8a8c90, #6b6e73); /* the baseline; ticks use ink-muted */
   /* only for layers that float above the page: the chart tooltip */
   --shadow-overlay: 0 8px 24px light-dark(rgb(21 23 26 / 0.12), rgb(0 0 0 / 0.55));
 
@@ -515,9 +523,19 @@ input::placeholder {
   color: var(--ink);
 }
 
+/* errors: danger, always with an icon next to the words */
 .banner.error {
-  background: var(--signal-soft);
-  border-color: var(--signal);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  background: var(--paper);
+  border-color: var(--danger);
+}
+
+.banner.error svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--danger);
 }
 
 .banner.warn {
@@ -556,7 +574,9 @@ input::placeholder {
   font-weight: 600;
 }
 
-/* frequent phrases: a ranked list, the bar under each phrase is its share of the top count */
+/* frequent phrases: a ranked bar list (the brand's answer to a word cloud). The bar under
+   each phrase is its share of the top count: chart-context for every phrase, chart-1 for
+   the ones already picked as aspects, so the picks are the story. */
 .phrases {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(192px, 1fr));
@@ -615,11 +635,11 @@ input::placeholder {
   left: 0;
   bottom: 0;
   height: 3px;
-  background: var(--data);
+  background: var(--chart-context);
 }
 
 .phrase[aria-pressed='true'] .phrase-bar {
-  background: var(--signal);
+  background: var(--chart-1);
 }
 
 .link-button,
@@ -722,79 +742,180 @@ progress::-moz-progress-bar {
   }
 }
 
-/* results */
-.chart,
-.chart-placeholder {
-  width: 100%;
-  margin-top: var(--space-4);
+/* results: the score chart. Title is the finding (h4), subtitle says what is measured,
+   a square-swatch legend sits above the plot, a mono source line below it. Horizontal
+   bars sorted by score, diverging from neutral 3 along a 1px chart-axis baseline; no
+   gridlines. Bars have a 2px rounded data end and a square end at the baseline. */
+.chart-figure {
+  margin: var(--space-6) 0 0;
 }
 
-.chart-placeholder {
-  height: 360px;
-  display: grid;
-  place-items: center;
+.chart-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-/* the score scale as five flat steps, one per whole score */
-.score-legend {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-1);
+.chart-sub {
+  margin: var(--space-1) 0 0;
   color: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.score-legend-steps {
-  display: flex;
-  gap: 2px;
-}
-
-.score-legend-steps span {
-  width: min(40px, 8vw);
-  height: 8px;
-}
-
-.chart-tooltip {
-  background: var(--paper-raised);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  box-shadow: var(--shadow-overlay);
   font-size: 14px;
   line-height: 22px;
 }
 
-.chart-tooltip .figures {
-  font-family: var(--font-mono);
-  font-size: 13px;
+.chart-legend {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
   color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
 
-/* the chart library draws SVG with its own gray defaults; use the theme instead */
-.recharts-cartesian-axis-tick-value,
-.recharts-label {
-  fill: var(--ink);
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-/* numbers on the chart are data: small mono */
-.recharts-yAxis-tick-labels text,
-.recharts-label {
+.chart-legend i {
+  width: 10px;
+  height: 10px;
+}
+
+.chart-legend .above,
+.score-row[data-tone='above'] .score-bar {
+  background: var(--chart-2);
+}
+
+.chart-legend .below,
+.score-row[data-tone='below'] .score-bar {
+  background: var(--chart-1);
+}
+
+.score-row[data-tone='neutral'] .score-bar {
+  min-width: 2px;
+  background: var(--chart-context);
+}
+
+.score-chart {
+  margin-top: var(--space-4);
+}
+
+.score-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 28%) 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+}
+
+.score-row:not(.score-axis):hover {
+  background: var(--paper-sunken);
+}
+
+.score-label {
+  text-align: right;
+  font-size: 14px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* the track leaves room on both sides for the value labels of the longest bars */
+.score-track {
+  position: relative;
+  align-self: stretch;
+  margin: 0 48px;
+}
+
+.score-baseline {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--chart-axis);
+}
+
+.score-bar {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+}
+
+.score-row[data-tone='above'] .score-bar {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.score-row[data-tone='below'] .score-bar {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.score-value,
+.score-tick {
+  position: absolute;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.score-value {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.score-value.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.score-axis {
+  min-height: 24px;
+}
+
+.score-tick {
+  top: var(--space-1);
+  transform: translateX(-50%);
+  font-size: 11px;
+}
+
+.chart-source {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
   font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* floats above the page: the one place with a shadow */
+.chart-tooltip {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  z-index: 1;
+  display: grid;
+  min-width: 160px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: var(--paper-raised);
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  box-shadow: var(--shadow-overlay);
   font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
 }
 
-.recharts-cartesian-grid line {
-  stroke: var(--line);
-}
-
-.recharts-cartesian-axis-line,
-.recharts-cartesian-axis-tick-line {
-  stroke: var(--line-strong);
+.chart-tooltip strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .table-wrap {
@@ -857,5 +978,9 @@ td:first-child {
 
   .stepper li + li::before {
     width: 10px;
+  }
+
+  .score-track {
+    margin: 0 40px;
   }
 }

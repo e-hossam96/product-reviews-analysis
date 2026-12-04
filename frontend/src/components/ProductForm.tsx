@@ -72,10 +72,15 @@ export function ProductForm({
 
       <h3>Frequent phrases</h3>
       <p className="muted">
-        The phrases that appear in the most reviews, with how many reviews use each. Click one to
-        add it as an aspect.
+        The phrases that appear in the most reviews, with the share of reviews that use each. Click
+        one to add it as an aspect.
       </p>
-      <PhraseList ngrams={ngrams} selected={aspects} onPick={handlePick} />
+      <PhraseList
+        ngrams={ngrams}
+        reviewCount={reviewCount}
+        selected={aspects}
+        onPick={handlePick}
+      />
       {notice && (
         <p className="banner warn" role="status">
           {notice}

@@ -5,22 +5,14 @@ import { useSyncExternalStore } from 'react'
 // <html data-theme="…">, which the stylesheet reads. index.html applies a saved choice
 // before the first paint so the page does not flash the wrong colors.
 export type ThemePreference = 'system' | 'light' | 'dark'
-export type ColorScheme = 'light' | 'dark'
 
 export const THEME_KEY = 'reviews-analysis.theme'
-const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
 
 let current: ThemePreference | null = null
 const getPreference = () => (current ??= loadPreference())
-
-function darkQuery(): MediaQueryList | null {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia(DARK_QUERY)
-    : null
-}
 
 export function loadPreference(): ThemePreference {
   try {
@@ -29,14 +21,6 @@ export function loadPreference(): ThemePreference {
   } catch {
     return 'system'
   }
-}
-
-export function systemScheme(): ColorScheme {
-  return darkQuery()?.matches ? 'dark' : 'light'
-}
-
-export function resolveScheme(preference: ThemePreference): ColorScheme {
-  return preference === 'system' ? systemScheme() : preference
 }
 
 export function applyPreference(preference: ThemePreference): void {
@@ -65,8 +49,6 @@ export function setPreference(preference: ThemePreference): void {
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  const query = darkQuery()
-  query?.addEventListener('change', listener)
   // another tab changed the choice
   const onStorage = (event: StorageEvent) => {
     if (event.key !== THEME_KEY) return
@@ -77,7 +59,6 @@ function subscribe(listener: () => void) {
   window.addEventListener('storage', onStorage)
   return () => {
     listeners.delete(listener)
-    query?.removeEventListener('change', listener)
     window.removeEventListener('storage', onStorage)
   }
 }
@@ -85,13 +66,4 @@ function subscribe(listener: () => void) {
 /** The user's choice: system, light or dark. */
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, getPreference, () => 'system')
-}
-
-/** The scheme actually on screen, following the system when the choice is "system". */
-export function useColorScheme(): ColorScheme {
-  return useSyncExternalStore(
-    subscribe,
-    () => resolveScheme(getPreference()),
-    () => 'light',
-  )
 }

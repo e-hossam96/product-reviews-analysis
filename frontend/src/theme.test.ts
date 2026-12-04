@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import html from '../index.html?raw'
 import css from './index.css?raw'
-import { scoreColor } from './format'
 import { contrastRatio } from './test/contrast'
 
 const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
@@ -40,7 +39,10 @@ const UI_PAIRS: [string, string][] = [
   ['line-strong', 'paper'], // drop zone
   ['signal', 'paper-raised'], // focus ring, selected phrase
   ['signal', 'paper'],
-  ['data', 'paper-raised'], // phrase-frequency bars
+  ['danger', 'paper'], // error banner border and icon
+  ['chart-1', 'paper-raised'], // score bars below neutral, picked phrases
+  ['chart-2', 'paper-raised'], // score bars above neutral
+  ['chart-axis', 'paper-raised'], // the chart baseline
 ]
 
 describe.each(['light', 'dark'] as const)('%s theme', (scheme) => {
@@ -60,18 +62,6 @@ describe.each(['light', 'dark'] as const)('%s theme', (scheme) => {
   it.each(UI_PAIRS)('%s stands out against %s (3:1)', (outline, background) => {
     expect(contrastRatio(tokens[outline], tokens[background])).toBeGreaterThanOrEqual(3)
   })
-
-  it('keeps every chart bar color visible on the card (paper-raised)', () => {
-    for (let mean = 1; mean <= 5.0001; mean += 0.1) {
-      expect(
-        contrastRatio(scoreColor(mean, scheme), tokens['paper-raised']),
-        `mean ${mean.toFixed(1)}`,
-      ).toBeGreaterThanOrEqual(3)
-    }
-    expect(contrastRatio(scoreColor(null, scheme), tokens['paper-raised'])).toBeGreaterThanOrEqual(
-      3,
-    )
-  })
 })
 
 describe('theme switching', () => {
@@ -84,9 +74,5 @@ describe('theme switching', () => {
     expect(css).toMatch(/:root\[data-theme='light'\]\s*\{\s*color-scheme:\s*light;/)
     expect(css).toMatch(/:root\[data-theme='dark'\]\s*\{\s*color-scheme:\s*dark;/)
     expect(html).toContain("localStorage.getItem('reviews-analysis.theme')")
-  })
-
-  it('uses the theme for the chart, not the library defaults', () => {
-    expect(css).toMatch(/\.recharts-cartesian-axis-tick-value[^{]*\{\s*fill:\s*var\(--ink\)/)
   })
 })

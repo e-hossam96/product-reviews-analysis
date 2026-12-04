@@ -17,7 +17,6 @@ import {
 import { AppFooter } from './components/AppFooter'
 import { AppHeader } from './components/AppHeader'
 import { ErrorBanner } from './components/ErrorBanner'
-import { loadChart } from './components/lazyChart'
 import { ProgressStep } from './components/ProgressStep'
 import { ResultsStep } from './components/ResultsStep'
 import { ReviewStep } from './components/ReviewStep'
@@ -165,9 +164,6 @@ export default function App({ pollIntervalMs = 1000 }: { pollIntervalMs?: number
     if (!session) return
     const saved = await confirmProduct(session.id, product)
     await startAnalysis(session.id)
-    void loadChart().catch(() => {
-      // fetched early so it is ready for the results; a failure shows up there
-    })
     setConfirmed(saved)
     pollAgain()
     setStep('progress')

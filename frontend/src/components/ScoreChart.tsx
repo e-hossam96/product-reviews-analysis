@@ -1,127 +1,111 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type XAxisTickContentProps,
-} from 'recharts'
+import { useState } from 'react'
 import type { AspectResult } from '../api'
-import { SCORE_STOPS, plural, scoreColor, wrapLabel } from '../format'
-import { useColorScheme } from '../theme'
+import { NEUTRAL_SCORE, chartFinding, scoreBars, scorePosition, type ScoreBar } from '../chart'
+import { plural } from '../format'
 
-interface Datum {
-  aspect: string
-  mean: number | null
-  mentions: number
-  label: string
-}
+const TICKS = [
+  { score: 1, label: '1 negative' },
+  { score: 2, label: '2' },
+  { score: 3, label: '3 neutral' },
+  { score: 4, label: '4' },
+  { score: 5, label: '5 positive' },
+]
 
-const TICK_FONT_PX = 12
-const TICK_LINE_PX = 15
-const TICK_MAX_LINES = 3
-const CHAR_PX = TICK_FONT_PX * 0.56 // average width of a character in IBM Plex Sans
-const TICK_GAP_PX = 8 // space kept between neighbouring labels
+const describeBar = (bar: ScoreBar) =>
+  bar.mean === null ? `${bar.aspect} not mentioned` : `${bar.aspect} ${bar.mean.toFixed(1)}`
 
-/** An x-axis label that wraps onto several lines to fit the width of its bar's slot. */
-function AspectTick({ x, y, payload, width, visibleTicksCount }: XAxisTickContentProps) {
-  const slot = Number(width) / Math.max(visibleTicksCount, 1)
-  const lines = wrapLabel(String(payload.value), (slot - TICK_GAP_PX) / CHAR_PX, TICK_MAX_LINES)
-  return (
-    <text
-      x={Number(x)}
-      y={Number(y)}
-      textAnchor="middle"
-      fontSize={TICK_FONT_PX}
-      className="recharts-cartesian-axis-tick-value"
-    >
-      <title>{String(payload.value)}</title>
-      {lines.map((line, index) => (
-        <tspan key={index} x={Number(x)} dy={index === 0 ? '0.9em' : TICK_LINE_PX}>
-          {line}
-        </tspan>
-      ))}
-    </text>
-  )
-}
-
-function ChartTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean
-  payload?: ReadonlyArray<{ payload?: Datum }>
-}) {
-  const datum = payload?.[0]?.payload
-  if (!active || !datum) {
-    return null
-  }
-  return (
-    <div className="chart-tooltip">
-      <strong>{datum.aspect}</strong>
-      <div className="figures">
-        {datum.mean === null ? 'Not mentioned' : `Average ${datum.mean.toFixed(2)} out of 5`}
-      </div>
-      <div className="figures">{plural(datum.mentions, 'mention')}</div>
-    </div>
-  )
-}
-
-const toDatum = (item: AspectResult): Datum => ({
-  aspect: item.aspect,
-  mean: item.mean_score,
-  mentions: item.mention_count,
-  label: item.mean_score === null ? '' : item.mean_score.toFixed(1),
-})
-
-export function ScoreChart({ aspects }: { aspects: AspectResult[] }) {
-  const scheme = useColorScheme()
-  const data = aspects.map(toDatum)
+/** Average score per aspect as horizontal bars that diverge from the neutral score:
+ *  teal (chart-2) to the right for above neutral, orange (chart-1) to the left for below.
+ *  Sorted by score, labelled directly, titled with what the numbers say. */
+export function ScoreChart({ aspects, source }: { aspects: AspectResult[]; source: string }) {
+  const bars = scoreBars(aspects)
+  const scored = bars.filter((bar) => bar.mean !== null)
+  const [top, bottom] = [scored[0], scored[scored.length - 1]]
+  const [active, setActive] = useState<string | null>(null)
 
   return (
-    <>
-      <div className="chart" role="img" aria-label="Average score for each aspect, from 1 to 5">
-        <ResponsiveContainer width="100%" height={380}>
-          <BarChart data={data} margin={{ top: 24, right: 16, bottom: 4, left: 0 }}>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey="aspect"
-              interval={0}
-              height={TICK_MAX_LINES * TICK_LINE_PX + 12}
-              tickLine={false}
-              tick={AspectTick}
-            />
-            <YAxis
-              domain={[0, 5]}
-              ticks={[0, 1, 2, 3, 4, 5]}
-              allowDecimals={false}
-              width={32}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip content={ChartTooltip} cursor={{ fill: 'var(--paper-sunken)' }} />
-            <Bar dataKey="mean" radius={[2, 2, 0, 0]} maxBarSize={64} isAnimationActive={false}>
-              {data.map((datum) => (
-                <Cell key={datum.aspect} fill={scoreColor(datum.mean, scheme)} />
-              ))}
-              <LabelList dataKey="label" position="top" />
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="score-legend">
-        <span>1 = negative</span>
-        <span className="score-legend-steps">
-          {SCORE_STOPS[scheme].map((color) => (
-            <span key={color} style={{ background: color }} />
-          ))}
+    <figure className="chart-figure">
+      <h4 className="chart-title">{chartFinding(aspects)}</h4>
+      <p className="chart-sub">
+        Average score per aspect, from 1 (negative) to 5 (positive). Bars start at {NEUTRAL_SCORE},
+        the neutral score.
+      </p>
+      <div className="chart-legend" aria-hidden="true">
+        <span>
+          <i className="above" />
+          Above neutral
         </span>
-        <span>5 = positive</span>
+        <span>
+          <i className="below" />
+          Below neutral
+        </span>
       </div>
-    </>
+      <div
+        className="score-chart"
+        role="img"
+        aria-label={`Average score for each aspect, from 1 to 5: ${bars.map(describeBar).join(', ')}`}
+        onMouseLeave={() => setActive(null)}
+      >
+        {bars.map((bar) => {
+          const highlight = bar === top || bar === bottom
+          const end = bar.tone === 'below' ? bar.start : bar.start + bar.width
+          return (
+            <div
+              key={bar.aspect}
+              className="score-row"
+              data-tone={bar.tone}
+              onMouseEnter={() => setActive(bar.aspect)}
+            >
+              <span className="score-label">{bar.aspect}</span>
+              <span className="score-track">
+                <span className="score-baseline" />
+                {bar.mean !== null && (
+                  <span
+                    className="score-bar"
+                    style={{ left: `${bar.start}%`, width: `${bar.width}%` }}
+                  />
+                )}
+                <span
+                  className={highlight ? 'score-value on' : 'score-value'}
+                  style={
+                    bar.tone === 'below'
+                      ? { right: `calc(${100 - end}% + 8px)` }
+                      : { left: `calc(${end}% + 8px)` }
+                  }
+                >
+                  {bar.mean === null ? 'not mentioned' : bar.mean.toFixed(1)}
+                </span>
+                {active === bar.aspect && (
+                  <span className="chart-tooltip" style={{ left: `${end}%` }}>
+                    <strong>{bar.aspect}</strong>
+                    <span>
+                      {bar.mean === null
+                        ? 'Not mentioned'
+                        : `Average ${bar.mean.toFixed(2)} out of 5`}
+                    </span>
+                    <span>{plural(bar.mentions, 'mention')}</span>
+                  </span>
+                )}
+              </span>
+            </div>
+          )
+        })}
+        <div className="score-row score-axis" aria-hidden="true">
+          <span />
+          <span className="score-track">
+            {TICKS.map((tick) => (
+              <span
+                key={tick.score}
+                className="score-tick"
+                style={{ left: `${scorePosition(tick.score)}%` }}
+              >
+                {tick.label}
+              </span>
+            ))}
+          </span>
+        </div>
+      </div>
+      <p className="chart-source">{source}</p>
+    </figure>
   )
 }

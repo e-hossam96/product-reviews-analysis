@@ -51,7 +51,7 @@ Two ideas shape the design:
 | --- | --- |
 | 1. Upload | A CSV with a `text` column, up to 100 reviews. The upload is cleaned (HTML tags, URLs and control characters removed), empty rows are skipped, and the most frequent phrases (1- to 3-word n-grams) are counted. |
 | 2. Extract | The model reads a fixed sample of reviews and the top phrases, then suggests the product name and up to 10 aspects. |
-| 3. Review | You edit the name, and add, rename or remove aspects, or pick them from a ranked list of the most frequent phrases with their review counts. Nothing runs until you confirm. |
+| 3. Review | You edit the name, and add, rename or remove aspects, or pick them from a ranked list of the most frequent phrases, each with the share of reviews that use it. Nothing runs until you confirm. |
 | 4. Analyze | A background job scores every review against the confirmed aspects. A progress bar shows reviews done and failed, and you can stop the job at any time. |
 | 5. Results | Each aspect gets its average score, a 1-to-5 distribution and a mention count. There's a CSV export of every score. |
 
@@ -71,62 +71,87 @@ Two ideas shape the design:
 
 ## Architecture
 
+**Everything runs in one Compose stack. Only the model download and the optional traces leave it.**
+
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"lineColor": "#8A8C90", "primaryColor": "#FCFBF8", "primaryTextColor": "#15171A", "primaryBorderColor": "#D9D5CC", "edgeLabelBackground": "#F5F3EE"}}}%%
+%%{init: {"theme": "base", "flowchart": {"curve": "step"}, "themeVariables": {"lineColor": "#8A8C90", "primaryColor": "#FCFBF8", "primaryTextColor": "#15171A", "primaryBorderColor": "#8A8C90", "edgeLabelBackground": "#F5F3EE"}}}%%
 flowchart TB
-    browser(["Browser<br/>React app"])
+    browser["<b>Browser</b><br/>React app"]
 
-    subgraph compose["Docker Compose"]
-        caddy["<b>caddy</b> (production only)<br/>HTTPS, certificates, HSTS"]
-        frontend["<b>frontend</b> (nginx)<br/>serves the React build<br/>proxies /api to the backend"]
-
-        subgraph backend["backend (FastAPI, one uvicorn worker)"]
-            routes["API routes<br/>sessions, analysis, results, health"]
-            ingest["ingest + n-grams<br/>CSV parsing and cleaning"]
-            jobs["analysis jobs<br/>asyncio tasks, one per session"]
-            ai["ai package<br/>prompts, structured output"]
-            cleanup["cleanup loop<br/>deletes expired sessions"]
-        end
-
-        sqlite[("<b>SQLite</b> (backend-data volume)<br/>sessions, reviews,<br/>scores, jobs")]
-        llamacpp["<b>llamacpp</b><br/>llama-server, OpenAI-compatible API<br/>Qwen3.5-2B, Q4_K_M, CPU"]
+    subgraph compose["DOCKER COMPOSE"]
+        caddy["<b>caddy</b><br/>HTTPS · production only"]
+        frontend["<b>frontend</b><br/>nginx · React build"]
+        backend["<b>backend</b><br/>FastAPI · one worker"]
+        sqlite[("<b>SQLite</b><br/>backend-data volume")]
+        llamacpp["<b>llamacpp</b><br/>llama-server · Qwen3.5-2B · CPU"]
     end
 
-    hf["<b>Hugging Face</b><br/>model download,<br/>first start only"]
+    hf["<b>Hugging Face</b><br/>model download, first start"]
     langfuse["<b>Langfuse</b><br/>optional tracing"]
 
-    browser -- "HTTPS" --> caddy
-    caddy --> frontend
-    frontend -- "/api/v1" --> routes
-    routes --> ingest
-    routes --> jobs
-    routes --> ai
-    jobs --> ai
+    browser -- "01 HTTPS" --> caddy
+    caddy -- "02" --> frontend
+    frontend -- "03 /api/v1" --> backend
+    backend -- "04 chat completions" --> llamacpp
+    backend --> sqlite
+    llamacpp -.-> hf
+    backend -.-> langfuse
+
+    classDef service fill:#FCFBF8,stroke:#8A8C90,stroke-width:1px,color:#15171A
+    classDef store fill:#EBE8E1,stroke:#8A8C90,stroke-width:1px,color:#15171A
+    classDef external fill:#F5F3EE,stroke:#8A8C90,stroke-width:1px,stroke-dasharray:4 3,color:#15171A
+    classDef focus fill:#FCFBF8,stroke:#B5380A,stroke-width:2px,color:#15171A
+
+    class caddy,frontend,backend service
+    class sqlite store
+    class browser,hf,langfuse external
+    class llamacpp focus
+
+    style compose fill:transparent,stroke:#D9D5CC,stroke-width:1px,stroke-dasharray:6 4,color:#8A8C90
+    linkStyle default stroke:#8A8C90,stroke-width:1.5px
+    linkStyle 3 stroke:#B5380A,stroke-width:2px
+```
+
+**Inside the backend, one process owns the analysis jobs; only the ai package talks to the model.**
+
+```mermaid
+%%{init: {"theme": "base", "flowchart": {"curve": "step"}, "themeVariables": {"lineColor": "#8A8C90", "primaryColor": "#FCFBF8", "primaryTextColor": "#15171A", "primaryBorderColor": "#8A8C90", "edgeLabelBackground": "#F5F3EE"}}}%%
+flowchart LR
+    subgraph backend["BACKEND · FASTAPI, ONE UVICORN WORKER"]
+        routes["<b>API routes</b><br/>sessions · analysis · results"]
+        ingest["<b>ingest</b><br/>CSV cleaning · n-grams"]
+        jobs["<b>analysis jobs</b><br/>asyncio · one per session"]
+        cleanup["<b>cleanup loop</b><br/>deletes expired sessions"]
+        ai["<b>ai package</b><br/>prompts · structured output"]
+    end
+
+    sqlite[("<b>SQLite</b><br/>sessions · reviews · scores · jobs")]
+    llamacpp["<b>llamacpp</b><br/>OpenAI-compatible API"]
+
+    routes -- "01 upload" --> ingest
+    routes -- "02 extract" --> ai
+    routes -. "03 start job" .-> jobs
+    jobs -- "04 score reviews" --> ai
+    ai -- "chat completions" --> llamacpp
     routes --> sqlite
     jobs --> sqlite
     cleanup --> sqlite
-    ai -- "chat completions" --> llamacpp
-    llamacpp -.-> hf
-    ai -.-> langfuse
 
-    classDef client fill:#EBE8E1,stroke:#8A8C90,stroke-width:1px,color:#15171A
-    classDef app fill:#FCFBF8,stroke:#D9D5CC,stroke-width:1px,color:#15171A
-    classDef store fill:#D8ECE9,stroke:#0E5E5A,stroke-width:1px,color:#15171A
-    classDef model fill:#F7E1D5,stroke:#B5380A,stroke-width:2px,color:#15171A
-    classDef external fill:#F5F3EE,stroke:#8A8C90,stroke-width:1px,stroke-dasharray:4 3,color:#585B61
+    classDef service fill:#FCFBF8,stroke:#8A8C90,stroke-width:1px,color:#15171A
+    classDef store fill:#EBE8E1,stroke:#8A8C90,stroke-width:1px,color:#15171A
+    classDef external fill:#F5F3EE,stroke:#8A8C90,stroke-width:1px,stroke-dasharray:4 3,color:#15171A
+    classDef focus fill:#FCFBF8,stroke:#B5380A,stroke-width:2px,color:#15171A
 
-    class browser client
-    class caddy,frontend,routes,ingest,jobs,ai,cleanup app
+    class routes,ingest,jobs,cleanup,ai service
     class sqlite store
-    class llamacpp model
-    class hf,langfuse external
+    class llamacpp focus
 
-    style compose fill:transparent,stroke:#8A8C90,stroke-width:1px,stroke-dasharray:4 3,color:#8A8C90
-    style backend fill:transparent,stroke:#8A8C90,stroke-width:1px,color:#8A8C90
+    style backend fill:transparent,stroke:#D9D5CC,stroke-width:1px,stroke-dasharray:6 4,color:#8A8C90
     linkStyle default stroke:#8A8C90,stroke-width:1.5px
+    linkStyle 4 stroke:#B5380A,stroke-width:2px
 ```
 
-How to read the diagram: the model server (orange) is the one part everything depends on; the database is teal. A request goes from the browser through Caddy (production only) to nginx in the frontend container, which serves the React app and forwards `/api` calls to the backend. The backend keeps everything in one SQLite file and calls the model through llama.cpp's OpenAI-compatible API. The dotted lines are the only traffic that leaves the stack: the one-time model download and the optional Langfuse traces.
+How to read the diagrams: plain boxes are services, grey cylinders are data, dashed boxes are outside the app (the user's browser and third-party services), and dashed outlines group what runs together. The model server has the orange border because everything depends on it, and the orange arrow is the slow step. Solid arrows are requests; dashed arrows are background work. A request goes from the browser through Caddy (production only) to nginx in the frontend container, which serves the React app and forwards `/api` calls to the backend. The backend keeps everything in one SQLite file and calls the model through llama.cpp's OpenAI-compatible API. Only the one-time model download and the optional Langfuse traces leave the stack.
 
 Four ideas explain most of the design:
 
@@ -154,7 +179,7 @@ Four ideas explain most of the design:
 ## How an analysis runs
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"actorBkg": "#FCFBF8", "actorBorder": "#8A8C90", "actorTextColor": "#15171A", "actorLineColor": "#8A8C90", "signalColor": "#8A8C90", "signalTextColor": "#6B6E73", "labelBoxBkgColor": "#EBE8E1", "labelBoxBorderColor": "#8A8C90", "labelTextColor": "#15171A", "loopTextColor": "#6B6E73", "sequenceNumberColor": "#FCFBF8", "activationBkgColor": "#F7E1D5", "activationBorderColor": "#B5380A"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"actorBkg": "#FCFBF8", "actorBorder": "#8A8C90", "actorTextColor": "#15171A", "actorLineColor": "#D9D5CC", "signalColor": "#8A8C90", "signalTextColor": "#6B6E73", "labelBoxBkgColor": "#EBE8E1", "labelBoxBorderColor": "#8A8C90", "labelTextColor": "#15171A", "loopTextColor": "#6B6E73", "sequenceNumberColor": "#FCFBF8"}}}%%
 sequenceDiagram
     autonumber
     participant U as User
@@ -204,7 +229,7 @@ sequenceDiagram
 | --- | --- |
 | Model | Qwen3.5-2B (GGUF, Q4_K_M) served by [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` on the CPU, through its OpenAI-compatible API |
 | Backend | Python 3.14, FastAPI, SQLAlchemy 2 (async, aiosqlite) + Alembic, Pydantic settings, OpenAI Python SDK with structured outputs, SlowAPI for rate limits, Langfuse for optional tracing |
-| Frontend | React 19, TypeScript, Vite, Recharts (loaded lazily), served by nginx. IBM Plex Sans and JetBrains Mono, self-hosted |
+| Frontend | React 19, TypeScript, Vite, served by nginx. The charts are plain HTML and CSS. IBM Plex Sans and JetBrains Mono, self-hosted |
 | Data | SQLite on a Docker volume |
 | Tooling | uv workspace (one lockfile), npm, ruff, ESLint, Prettier, tsc, pytest + httpx, Vitest + Testing Library |
 | Delivery | Docker Compose, Caddy (automatic Let's Encrypt HTTPS), GitHub Actions CI |
@@ -299,7 +324,7 @@ With the dev overlay running, the interactive docs are at <http://localhost:1169
 ├── frontend/
 │   ├── public/             favicon, app icons, web manifest, link-preview image
 │   ├── src/
-│   │   ├── components/     one component per step, plus the chart and the phrase list
+│   │   ├── components/     one component per step, plus the score chart and the phrase list
 │   │   ├── fonts/          the brand fonts (IBM Plex Sans, JetBrains Mono)
 │   │   ├── hooks/          extraction and job polling
 │   │   ├── index.css       the brand tokens (colors, type, spacing) and all styles

@@ -8,12 +8,10 @@ const renderResults = (handlers = { onEdit: vi.fn() }) =>
   render(<ResultsStep sessionId={SESSION_ID} results={RESULTS} {...handlers} />)
 
 describe('ResultsStep', () => {
-  // Keep this first: the chart's code loads once per page, so only the first render waits.
-  it('shows a placeholder while the chart loads, then the chart', async () => {
+  it('shows the chart with its finding', () => {
     renderResults()
-    expect(screen.getByRole('status', { name: /loading chart/i })).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: /average score/i })).toBeInTheDocument()
-    expect(screen.queryByRole('status', { name: /loading chart/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /average score/i })).toBeInTheDocument()
+    expect(screen.getByText(/^source:/i)).toBeInTheDocument()
   })
 
   it('shows the numbers in a table whatever the chart does', () => {

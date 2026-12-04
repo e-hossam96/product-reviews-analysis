@@ -1,29 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCORE_STOPS, formatDuration, plural, scoreColor, wrapLabel } from './format'
-
-describe('wrapLabel', () => {
-  it('keeps a label that fits on one line', () => {
-    expect(wrapLabel('screen', 12, 3)).toEqual(['screen'])
-  })
-
-  it('breaks at spaces', () => {
-    expect(wrapLabel('wireless charging speed', 12, 3)).toEqual(['wireless', 'charging', 'speed'])
-    expect(wrapLabel('battery life', 12, 3)).toEqual(['battery life'])
-  })
-
-  it('cuts a word longer than a line', () => {
-    expect(wrapLabel('noisecancellation', 8, 3)).toEqual(['noisecan', 'cellatio', 'n'])
-  })
-
-  it('ends with an ellipsis when the label needs more lines than allowed', () => {
-    expect(wrapLabel('one two three four five', 5, 2)).toEqual(['one', 'two…'])
-    expect(wrapLabel('aaaaa bbbbb ccccc', 5, 2)).toEqual(['aaaaa', 'bbbb…'])
-  })
-
-  it('always shows at least one character per line', () => {
-    expect(wrapLabel('ab', 0, 3)).toEqual(['a', 'b'])
-  })
-})
+import { formatDuration, formatShare, plural } from './format'
 
 describe('formatDuration', () => {
   it('says "under a minute" below one minute', () => {
@@ -45,22 +21,15 @@ describe('plural', () => {
   })
 })
 
-describe('scoreColor', () => {
-  it('runs from signal orange at 1 through neutral gray at 3 to data teal at 5, in both themes', () => {
-    expect([1, 2, 3, 4, 5].map((score) => scoreColor(score))).toEqual(SCORE_STOPS.light)
-    expect([1, 2, 3, 4, 5].map((score) => scoreColor(score, 'dark'))).toEqual(SCORE_STOPS.dark)
+describe('formatShare', () => {
+  it('gives a whole percent of the total', () => {
+    expect(formatShare(31, 100)).toBe('31%')
+    expect(formatShare(1, 3)).toBe('33%')
+    expect(formatShare(6, 6)).toBe('100%')
   })
 
-  it('blends between neighbouring stops', () => {
-    expect(scoreColor(2.5)).toBe('#95776f') // halfway from #a0624d to #8a8c90
-  })
-
-  it('stays inside the range for odd input', () => {
-    expect(scoreColor(0)).toBe(scoreColor(1))
-    expect(scoreColor(9)).toBe(scoreColor(5))
-  })
-
-  it('uses a neutral color when nothing was scored', () => {
-    expect(scoreColor(null)).toBe('#8a8c90')
+  it('never shows a non-zero share as 0%', () => {
+    expect(formatShare(1, 1000)).toBe('<1%')
+    expect(formatShare(0, 10)).toBe('0%')
   })
 })

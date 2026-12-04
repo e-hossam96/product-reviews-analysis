@@ -18,32 +18,29 @@ const THEMES = {
 
 // [text color, background] pairs that really occur in the app: WCAG AA needs 4.5:1
 const TEXT_PAIRS: [string, string][] = [
-  ['text', 'bg'],
-  ['text', 'card'],
-  ['text', 'surface'], // table rows on hover, phrase list
-  ['muted', 'bg'],
-  ['muted', 'card'],
-  ['muted', 'surface'], // table header
-  ['accent', 'card'], // links
-  ['accent', 'bg'],
-  ['accent-hover', 'bg'], // hovered footer link
-  ['accent', 'accent-soft'], // check mark on a selected phrase
-  ['text', 'accent-soft'], // selected phrase
-  ['muted', 'accent-soft'], // count on a selected phrase
-  ['accent-text', 'accent'], // current step
-  ['primary-text', 'primary'], // primary buttons
-  ['primary-text', 'primary-hover'],
-  ['danger-text', 'danger-bg'],
-  ['warn-text', 'warn-bg'],
+  ['ink', 'paper'],
+  ['ink', 'paper-raised'],
+  ['ink', 'paper-sunken'], // table rows on hover, tags, warnings
+  ['ink-muted', 'paper'],
+  ['ink-muted', 'paper-raised'],
+  ['ink-muted', 'paper-sunken'], // table header
+  ['signal', 'paper-raised'], // links
+  ['signal', 'paper'],
+  ['signal', 'signal-soft'], // check mark on a selected phrase
+  ['ink', 'signal-soft'], // selected phrase, error banner
+  ['ink-muted', 'signal-soft'], // count on a selected phrase
+  ['on-signal', 'signal'], // current step, primary buttons
+  ['on-signal', 'signal-hover'],
+  ['data', 'paper-raised'],
 ]
 
 // [outline or border color, what it sits on]: controls and focus rings need 3:1
 const UI_PAIRS: [string, string][] = [
-  ['border-strong', 'card'], // input borders, step markers
-  ['border-strong', 'bg'],
-  ['border-strong', 'surface'], // drop zone
-  ['accent', 'card'], // focus ring, outlined buttons
-  ['accent', 'bg'],
+  ['line-strong', 'paper-raised'], // input borders, step markers, secondary buttons
+  ['line-strong', 'paper'], // drop zone
+  ['signal', 'paper-raised'], // focus ring, selected phrase
+  ['signal', 'paper'],
+  ['data', 'paper-raised'], // phrase-frequency bars
 ]
 
 describe.each(['light', 'dark'] as const)('%s theme', (scheme) => {
@@ -64,14 +61,16 @@ describe.each(['light', 'dark'] as const)('%s theme', (scheme) => {
     expect(contrastRatio(tokens[outline], tokens[background])).toBeGreaterThanOrEqual(3)
   })
 
-  it('keeps every chart bar color visible on the card', () => {
+  it('keeps every chart bar color visible on the card (paper-raised)', () => {
     for (let mean = 1; mean <= 5.0001; mean += 0.1) {
       expect(
-        contrastRatio(scoreColor(mean, scheme), tokens.card),
+        contrastRatio(scoreColor(mean, scheme), tokens['paper-raised']),
         `mean ${mean.toFixed(1)}`,
       ).toBeGreaterThanOrEqual(3)
     }
-    expect(contrastRatio(scoreColor(null, scheme), tokens.card)).toBeGreaterThanOrEqual(3)
+    expect(contrastRatio(scoreColor(null, scheme), tokens['paper-raised'])).toBeGreaterThanOrEqual(
+      3,
+    )
   })
 })
 
@@ -88,6 +87,6 @@ describe('theme switching', () => {
   })
 
   it('uses the theme for the chart, not the library defaults', () => {
-    expect(css).toMatch(/\.recharts-cartesian-axis-tick-value[^{]*\{\s*fill:\s*var\(--text\)/)
+    expect(css).toMatch(/\.recharts-cartesian-axis-tick-value[^{]*\{\s*fill:\s*var\(--ink\)/)
   })
 })

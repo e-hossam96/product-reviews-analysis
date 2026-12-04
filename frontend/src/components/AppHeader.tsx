@@ -1,3 +1,4 @@
+import { AppMark } from './AppMark'
 import { Stepper, type Step } from './Stepper'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -13,7 +14,10 @@ export function AppHeader({ step, tracingEnabled, onRestart }: Props) {
   return (
     <header className="app-header">
       <div className="app-bar">
-        <h1 className="wordmark">Product reviews analysis</h1>
+        <h1 className="wordmark">
+          <AppMark />
+          Product reviews analysis
+        </h1>
         <div className="header-actions">
           {step !== 'upload' && (
             <button type="button" className="secondary" onClick={onRestart}>

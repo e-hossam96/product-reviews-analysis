@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
-function Icon({ size = 16, children }: { size?: number; children: ReactNode }) {
+// Lucide icons (lucide.dev, ISC license) at the brand's 1.75px stroke, in currentColor.
+function Icon({ size = 20, children }: { size?: number; children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -8,7 +9,7 @@ function Icon({ size = 16, children }: { size?: number; children: ReactNode }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -20,26 +21,28 @@ function Icon({ size = 16, children }: { size?: number; children: ReactNode }) {
 
 export const UploadIcon = () => (
   <Icon size={24}>
-    <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+    <path d="M12 3v12" />
+    <path d="m17 8-5-5-5 5" />
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
   </Icon>
 )
 
 export const MonitorIcon = () => (
   <Icon>
-    <rect x="3" y="4" width="18" height="12" rx="2" />
-    <path d="M8 20h8M12 16v4" />
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <path d="M8 21h8M12 17v4" />
   </Icon>
 )
 
 export const SunIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    <path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
   </Icon>
 )
 
 export const MoonIcon = () => (
   <Icon>
-    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
   </Icon>
 )

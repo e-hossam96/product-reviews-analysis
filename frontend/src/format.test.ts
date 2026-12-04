@@ -46,13 +46,13 @@ describe('plural', () => {
 })
 
 describe('scoreColor', () => {
-  it('runs from red at 1 through neutral gray at 3 to blue at 5, in both themes', () => {
+  it('runs from signal orange at 1 through neutral gray at 3 to data teal at 5, in both themes', () => {
     expect([1, 2, 3, 4, 5].map((score) => scoreColor(score))).toEqual(SCORE_STOPS.light)
     expect([1, 2, 3, 4, 5].map((score) => scoreColor(score, 'dark'))).toEqual(SCORE_STOPS.dark)
   })
 
   it('blends between neighbouring stops', () => {
-    expect(scoreColor(2.5)).toBe('#947974') // halfway from #b06f5a to #77838e
+    expect(scoreColor(2.5)).toBe('#95776f') // halfway from #a0624d to #8a8c90
   })
 
   it('stays inside the range for odd input', () => {
@@ -61,6 +61,6 @@ describe('scoreColor', () => {
   })
 
   it('uses a neutral color when nothing was scored', () => {
-    expect(scoreColor(null)).toBe('#6a8499')
+    expect(scoreColor(null)).toBe('#8a8c90')
   })
 })

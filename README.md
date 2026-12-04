@@ -72,6 +72,7 @@ Two ideas shape the design:
 ## Architecture
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#8A8C90", "primaryColor": "#FCFBF8", "primaryTextColor": "#15171A", "primaryBorderColor": "#D9D5CC", "edgeLabelBackground": "#F5F3EE"}}}%%
 flowchart TB
     browser(["Browser<br/>React app"])
 
@@ -108,11 +109,11 @@ flowchart TB
     llamacpp -.-> hf
     ai -.-> langfuse
 
-    classDef client fill:#475569,stroke:#94a3b8,color:#ffffff
-    classDef app fill:#2563eb,stroke:#93c5fd,color:#ffffff
-    classDef store fill:#0f766e,stroke:#5eead4,color:#ffffff
-    classDef model fill:#7c3aed,stroke:#c4b5fd,color:#ffffff
-    classDef external fill:#b45309,stroke:#fcd34d,color:#ffffff
+    classDef client fill:#EBE8E1,stroke:#8A8C90,stroke-width:1px,color:#15171A
+    classDef app fill:#FCFBF8,stroke:#D9D5CC,stroke-width:1px,color:#15171A
+    classDef store fill:#D8ECE9,stroke:#0E5E5A,stroke-width:1px,color:#15171A
+    classDef model fill:#F7E1D5,stroke:#B5380A,stroke-width:2px,color:#15171A
+    classDef external fill:#F5F3EE,stroke:#8A8C90,stroke-width:1px,stroke-dasharray:4 3,color:#585B61
 
     class browser client
     class caddy,frontend,routes,ingest,jobs,ai,cleanup app
@@ -120,12 +121,12 @@ flowchart TB
     class llamacpp model
     class hf,langfuse external
 
-    style compose fill:transparent,stroke:#64748b,stroke-width:1px,stroke-dasharray:5 4,color:#64748b
-    style backend fill:transparent,stroke:#3b82f6,stroke-width:1.5px,color:#3b82f6
-    linkStyle default stroke:#64748b,stroke-width:1.5px
+    style compose fill:transparent,stroke:#8A8C90,stroke-width:1px,stroke-dasharray:4 3,color:#8A8C90
+    style backend fill:transparent,stroke:#8A8C90,stroke-width:1px,color:#8A8C90
+    linkStyle default stroke:#8A8C90,stroke-width:1.5px
 ```
 
-How to read the diagram: a request goes from the browser through Caddy (production only) to nginx in the frontend container, which serves the React app and forwards `/api` calls to the backend. The backend keeps everything in one SQLite file and calls the model through llama.cpp's OpenAI-compatible API. The dotted lines are the only traffic that leaves the stack: the one-time model download and the optional Langfuse traces.
+How to read the diagram: the model server (orange) is the one part everything depends on; the database is teal. A request goes from the browser through Caddy (production only) to nginx in the frontend container, which serves the React app and forwards `/api` calls to the backend. The backend keeps everything in one SQLite file and calls the model through llama.cpp's OpenAI-compatible API. The dotted lines are the only traffic that leaves the stack: the one-time model download and the optional Langfuse traces.
 
 Four ideas explain most of the design:
 
@@ -153,9 +154,10 @@ Four ideas explain most of the design:
 ## How an analysis runs
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"actorBkg": "#FCFBF8", "actorBorder": "#8A8C90", "actorTextColor": "#15171A", "actorLineColor": "#8A8C90", "signalColor": "#8A8C90", "signalTextColor": "#6B6E73", "labelBoxBkgColor": "#EBE8E1", "labelBoxBorderColor": "#8A8C90", "labelTextColor": "#15171A", "loopTextColor": "#6B6E73", "sequenceNumberColor": "#FCFBF8", "activationBkgColor": "#F7E1D5", "activationBorderColor": "#B5380A"}}}%%
 sequenceDiagram
     autonumber
-    actor U as User
+    participant U as User
     participant F as React app
     participant B as Backend
     participant DB as SQLite
@@ -202,7 +204,7 @@ sequenceDiagram
 | --- | --- |
 | Model | Qwen3.5-2B (GGUF, Q4_K_M) served by [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` on the CPU, through its OpenAI-compatible API |
 | Backend | Python 3.14, FastAPI, SQLAlchemy 2 (async, aiosqlite) + Alembic, Pydantic settings, OpenAI Python SDK with structured outputs, SlowAPI for rate limits, Langfuse for optional tracing |
-| Frontend | React 19, TypeScript, Vite, Recharts (loaded lazily), served by nginx |
+| Frontend | React 19, TypeScript, Vite, Recharts (loaded lazily), served by nginx. IBM Plex Sans and JetBrains Mono, self-hosted |
 | Data | SQLite on a Docker volume |
 | Tooling | uv workspace (one lockfile), npm, ruff, ESLint, Prettier, tsc, pytest + httpx, Vitest + Testing Library |
 | Delivery | Docker Compose, Caddy (automatic Let's Encrypt HTTPS), GitHub Actions CI |
@@ -295,9 +297,12 @@ With the dev overlay running, the interactive docs are at <http://localhost:1169
 │   ├── Dockerfile
 │   └── entrypoint.sh       migrate, then start uvicorn
 ├── frontend/
+│   ├── public/             favicon, app icons, web manifest, link-preview image
 │   ├── src/
 │   │   ├── components/     one component per step, plus the chart and the phrase list
+│   │   ├── fonts/          the brand fonts (IBM Plex Sans, JetBrains Mono)
 │   │   ├── hooks/          extraction and job polling
+│   │   ├── index.css       the brand tokens (colors, type, spacing) and all styles
 │   │   └── api.ts          typed client for the backend
 │   ├── nginx.conf
 │   └── Dockerfile

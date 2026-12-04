@@ -1,75 +1,23 @@
-# React + TypeScript + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React app for product reviews analysis: React 19, TypeScript and Vite, with Recharts for the score chart. In production nginx serves the build and forwards `/api` to the backend. See the [main README](../README.md) for how the whole stack runs.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | dev server on <http://localhost:5173>; forwards `/api` to port 11696 |
+| `npm test` | Vitest and Testing Library, against a fake backend |
+| `npm run lint` | ESLint |
+| `npm run build` | type check (`tsc -b`) and production build into `dist/` |
 
-## React Compiler
+## Design
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The app uses the Hossam Mostafa brand ("measured"). The styles and tokens are in [`src/index.css`](src/index.css):
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+- **Colors.** The brand tokens, each written as `light-dark(<light>, <dark>)`: `paper`, `paper-raised` and `paper-sunken` for surfaces, `ink` and `ink-muted` for text, `line` and `line-strong` for borders. `signal` (orange) is the only accent: the primary button, links, focus ring and selection. `data` (teal) is only for data. `theme.test.ts` checks every text pair for 4.5:1 and every control border for 3:1, in both themes.
+- **Type.** IBM Plex Sans for reading (Plex Sans Arabic for Arabic reviews) and JetBrains Mono for numbers and labels. The font files are self-hosted in `src/fonts/` under the SIL Open Font License.
+- **Shape.** A 4px spacing grid, 4px corners (2px for tags), 1px hairlines and no shadows. The only exception is the chart tooltip.
+- **Chart.** The score scale runs from `signal` at 1 through a neutral gray at 3 to `data` at 5 (`SCORE_STOPS` in `src/format.ts`).
+- **Icons.** UI icons are Lucide at a 1.75px stroke (`src/components/icons.tsx`). The app icon is the brand's "r." glyph: `public/icon.svg` (1024 master), `favicon.svg` (small cut), and PNG exports at 32, 180, 192 and 512.
+- **Link preview.** `public/og-image.png` (1200×630).

@@ -24,7 +24,7 @@ interface Datum {
 const TICK_FONT_PX = 12
 const TICK_LINE_PX = 15
 const TICK_MAX_LINES = 3
-const CHAR_PX = TICK_FONT_PX * 0.58 // average width of a character in the UI font
+const CHAR_PX = TICK_FONT_PX * 0.56 // average width of a character in IBM Plex Sans
 const TICK_GAP_PX = 8 // space kept between neighbouring labels
 
 /** An x-axis label that wraps onto several lines to fit the width of its bar's slot. */
@@ -63,10 +63,10 @@ function ChartTooltip({
   return (
     <div className="chart-tooltip">
       <strong>{datum.aspect}</strong>
-      <div>
+      <div className="figures">
         {datum.mean === null ? 'Not mentioned' : `Average ${datum.mean.toFixed(2)} out of 5`}
       </div>
-      <div>{plural(datum.mentions, 'mention')}</div>
+      <div className="figures">{plural(datum.mentions, 'mention')}</div>
     </div>
   )
 }
@@ -103,8 +103,8 @@ export function ScoreChart({ aspects }: { aspects: AspectResult[] }) {
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip content={ChartTooltip} cursor={{ fill: 'var(--surface)' }} />
-            <Bar dataKey="mean" radius={[4, 4, 0, 0]} maxBarSize={64} isAnimationActive={false}>
+            <Tooltip content={ChartTooltip} cursor={{ fill: 'var(--paper-sunken)' }} />
+            <Bar dataKey="mean" radius={[2, 2, 0, 0]} maxBarSize={64} isAnimationActive={false}>
               {data.map((datum) => (
                 <Cell key={datum.aspect} fill={scoreColor(datum.mean, scheme)} />
               ))}
@@ -115,10 +115,11 @@ export function ScoreChart({ aspects }: { aspects: AspectResult[] }) {
       </div>
       <div className="score-legend">
         <span>1 = negative</span>
-        <span
-          className="score-legend-bar"
-          style={{ background: `linear-gradient(to right, ${SCORE_STOPS[scheme].join(', ')})` }}
-        />
+        <span className="score-legend-steps">
+          {SCORE_STOPS[scheme].map((color) => (
+            <span key={color} style={{ background: color }} />
+          ))}
+        </span>
         <span>5 = positive</span>
       </div>
     </>

@@ -12,14 +12,34 @@ export interface ScoreBar {
   mean: number | null
   mentions: number
   tone: Tone
-  /** where the bar starts and how wide it is, as percentages of the 1-to-5 track */
+  /** where the bar starts and how wide it is, as percentages of the track */
   start: number
   width: number
 }
 
-/** Position of a score on the 1-to-5 track, in percent. */
-export const scorePosition = (score: number) =>
-  ((Math.min(MAX_SCORE, Math.max(MIN_SCORE, score)) - MIN_SCORE) / (MAX_SCORE - MIN_SCORE)) * 100
+/** The whole scores the track runs between. */
+export interface ScoreScale {
+  min: number
+  max: number
+}
+
+/** The track covers only the whole scores the data reaches, and always includes neutral,
+ *  so the bars use the width: if every aspect is above neutral it runs 3 to 5, not 1 to 5
+ *  with an empty left half. */
+export function scoreScale(aspects: AspectResult[]): ScoreScale {
+  const means = aspects.map((item) => item.mean_score).filter((mean) => mean !== null)
+  if (means.length === 0) {
+    return { min: MIN_SCORE, max: MAX_SCORE }
+  }
+  const min = Math.max(MIN_SCORE, Math.min(NEUTRAL_SCORE, Math.floor(Math.min(...means))))
+  const max = Math.min(MAX_SCORE, Math.max(NEUTRAL_SCORE, Math.ceil(Math.max(...means))))
+  // every average is exactly neutral: show one score either side of it
+  return min === max ? { min: NEUTRAL_SCORE - 1, max: NEUTRAL_SCORE + 1 } : { min, max }
+}
+
+/** Position of a score on the track, in percent. */
+export const scorePosition = (score: number, scale: ScoreScale) =>
+  ((Math.min(scale.max, Math.max(scale.min, score)) - scale.min) / (scale.max - scale.min)) * 100
 
 const toneOf = (mean: number | null): Tone =>
   mean === null
@@ -32,12 +52,15 @@ const toneOf = (mean: number | null): Tone =>
 
 /** One bar per aspect, sorted from the highest average to the lowest; aspects that were
  *  never mentioned come last, without a bar. */
-export function scoreBars(aspects: AspectResult[]): ScoreBar[] {
-  const neutral = scorePosition(NEUTRAL_SCORE)
+export function scoreBars(
+  aspects: AspectResult[],
+  scale: ScoreScale = scoreScale(aspects),
+): ScoreBar[] {
+  const neutral = scorePosition(NEUTRAL_SCORE, scale)
   return aspects
     .map((item) => {
       const mean = item.mean_score
-      const end = mean === null ? neutral : scorePosition(mean)
+      const end = mean === null ? neutral : scorePosition(mean, scale)
       return {
         aspect: item.aspect,
         mean,

@@ -830,9 +830,13 @@ progress::-moz-progress-bar {
   margin: 0 48px;
 }
 
+/* nothing below neutral: the axis starts at 3, and only its tick number needs room */
+.score-chart[data-below='false'] .score-track {
+  margin-left: var(--space-4);
+}
+
 .score-baseline {
   position: absolute;
-  left: 50%;
   top: 0;
   bottom: 0;
   width: 1px;

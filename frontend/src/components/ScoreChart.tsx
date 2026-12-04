@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import type { AspectResult } from '../api'
-import { NEUTRAL_SCORE, chartFinding, scoreBars, scorePosition, type ScoreBar } from '../chart'
+import {
+  NEUTRAL_SCORE,
+  chartFinding,
+  scoreBars,
+  scorePosition,
+  scoreScale,
+  type ScoreBar,
+} from '../chart'
 import { plural } from '../format'
-
-const TICKS = [
-  { score: 1, label: '1 negative' },
-  { score: 2, label: '2' },
-  { score: 3, label: '3 neutral' },
-  { score: 4, label: '4' },
-  { score: 5, label: '5 positive' },
-]
 
 const describeBar = (bar: ScoreBar) =>
   bar.mean === null ? `${bar.aspect} not mentioned` : `${bar.aspect} ${bar.mean.toFixed(1)}`
@@ -18,7 +17,12 @@ const describeBar = (bar: ScoreBar) =>
  *  teal (chart-2) to the right for above neutral, orange (chart-1) to the left for below.
  *  Sorted by score, labelled directly, titled with what the numbers say. */
 export function ScoreChart({ aspects, source }: { aspects: AspectResult[]; source: string }) {
-  const bars = scoreBars(aspects)
+  const scale = scoreScale(aspects)
+  const bars = scoreBars(aspects, scale)
+  const neutral = scorePosition(NEUTRAL_SCORE, scale)
+  const hasAbove = bars.some((bar) => bar.tone === 'above')
+  const hasBelow = bars.some((bar) => bar.tone === 'below')
+  const ticks = Array.from({ length: scale.max - scale.min + 1 }, (_, i) => scale.min + i)
   const scored = bars.filter((bar) => bar.mean !== null)
   const [top, bottom] = [scored[0], scored[scored.length - 1]]
   const [active, setActive] = useState<string | null>(null)
@@ -31,17 +35,22 @@ export function ScoreChart({ aspects, source }: { aspects: AspectResult[]; sourc
         the neutral score.
       </p>
       <div className="chart-legend" aria-hidden="true">
-        <span>
-          <i className="above" />
-          Above neutral
-        </span>
-        <span>
-          <i className="below" />
-          Below neutral
-        </span>
+        {hasAbove && (
+          <span>
+            <i className="above" />
+            Above neutral
+          </span>
+        )}
+        {hasBelow && (
+          <span>
+            <i className="below" />
+            Below neutral
+          </span>
+        )}
       </div>
       <div
         className="score-chart"
+        data-below={hasBelow}
         role="img"
         aria-label={`Average score for each aspect, from 1 to 5: ${bars.map(describeBar).join(', ')}`}
         onMouseLeave={() => setActive(null)}
@@ -58,7 +67,7 @@ export function ScoreChart({ aspects, source }: { aspects: AspectResult[]; sourc
             >
               <span className="score-label">{bar.aspect}</span>
               <span className="score-track">
-                <span className="score-baseline" />
+                <span className="score-baseline" style={{ left: `${neutral}%` }} />
                 {bar.mean !== null && (
                   <span
                     className="score-bar"
@@ -93,13 +102,13 @@ export function ScoreChart({ aspects, source }: { aspects: AspectResult[]; sourc
         <div className="score-row score-axis" aria-hidden="true">
           <span />
           <span className="score-track">
-            {TICKS.map((tick) => (
+            {ticks.map((score) => (
               <span
-                key={tick.score}
+                key={score}
                 className="score-tick"
-                style={{ left: `${scorePosition(tick.score)}%` }}
+                style={{ left: `${scorePosition(score, scale)}%` }}
               >
-                {tick.label}
+                {score}
               </span>
             ))}
           </span>

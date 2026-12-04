@@ -41,12 +41,24 @@ describe('ScoreChart', () => {
   })
 
   it('grows good scores right of neutral and bad scores left of it', () => {
-    const { container } = renderChart()
+    const { container } = renderChart([aspect('great', 5, 2), aspect('awful', 1, 2)])
     const [good, bad] = rows(container)
     expect(good).toHaveAttribute('data-tone', 'above')
-    expect(good.querySelector('.score-bar')).toHaveStyle({ left: '50%', width: '37.5%' })
+    expect(good.querySelector('.score-bar')).toHaveStyle({ left: '50%', width: '50%' })
     expect(bad).toHaveAttribute('data-tone', 'below')
-    expect(bad.querySelector('.score-bar')).toHaveStyle({ left: '25%', width: '25%' })
+    expect(bad.querySelector('.score-bar')).toHaveStyle({ left: '0%', width: '50%' })
+  })
+
+  it('runs the axis from neutral when every aspect is above it', () => {
+    const { container } = renderChart([aspect('sound', 5, 2), aspect('battery', 4, 2)])
+    expect(container.querySelector('.score-baseline')).toHaveStyle({ left: '0%' })
+    expect(rows(container)[1].querySelector('.score-bar')).toHaveStyle({ left: '0%', width: '50%' })
+    expect([...container.querySelectorAll('.score-tick')].map((tick) => tick.textContent)).toEqual([
+      '3',
+      '4',
+      '5',
+    ])
+    expect(screen.queryByText('Below neutral')).not.toBeInTheDocument()
   })
 
   it('labels each bar with its average, and says when an aspect was not mentioned', () => {
